@@ -9,6 +9,8 @@
 #include <map>
 #include <vector>
 #include <sstream>
+#include <cfloat>
+#include <iomanip>
 
 constexpr double PI = 3.14159265358979323846;
 
@@ -126,8 +128,86 @@ bool appendToBuffer(std::vector<float> &buffer, std::string input, int duration,
         buffer.push_back(std::clamp(out[i], -1.0f, 1.0f));
         buffer.push_back(std::clamp(out[i], -1.0f, 1.0f));
     }
-    
+
     return true;
+}
+
+size_t findIndexOfNote(std::vector<std::pair<std::string, double>> *filteredNotes, std::string note)
+{
+    size_t left = 0, right = filteredNotes->size(), middle = (left + right) / 2;
+    double frequency = frequencies[note];
+    while (left < right)
+    {
+        if (frequency == filteredNotes->at(middle).second)
+            return middle;
+        else if (frequency > filteredNotes->at(middle).second)
+            left = middle + 1;
+        else
+            right = middle;
+        middle = (left + right) / 2;
+    }
+
+    return filteredNotes->size();
+}
+
+bool appendToOuputString(std::vector<std::string> &outStrings, std::vector<std::pair<std::string, double>> *filteredNotes, std::string input, int duration)
+{
+    std::vector<size_t> indexes;
+
+    /// note parser
+    std::string note = "";
+
+    for (size_t j = 0; j < input.size(); j++)
+    {
+        if (input[j] != '+')
+        {
+            note.push_back(input[j]);
+            continue;
+        }
+
+        size_t index = findIndexOfNote(filteredNotes, note);
+        indexes.push_back(index);
+
+        note = "";
+    }
+
+    size_t index = findIndexOfNote(filteredNotes, note);
+    indexes.push_back(index);
+    int nChar = 16 / duration * 2;
+    for (size_t i = 0; i < outStrings.size(); i++)
+    {
+        if (std::find(indexes.begin(), indexes.end(), i) != indexes.end())
+        {
+            outStrings[i].push_back('[');
+            if (nChar - 2 > 0)
+                outStrings[i].append(nChar - 2, '=');
+            if (nChar - 1 > 0)
+                outStrings[i].push_back(']');
+        }
+        else
+            outStrings[i].append(nChar, ' ');
+    }
+
+    return true;
+}
+
+bool cmp(std::pair<std::string, double> a, std::pair<std::string, double> b)
+{
+    if (a.second != b.second)
+        return a.second < b.second;
+
+    bool boolA = a.first.find('#') != std::string::npos;
+    bool boolB = a.first.find('#') != std::string::npos;
+    if (boolA != boolB)
+        return boolA;
+    return a.first < b.first;
+}
+
+bool unq(std::pair<std::string, double> a, std::pair<std::string, double> b)
+{
+    if (a.second == b.second)
+        return true;
+    return false;
 }
 
 int main(int argc, char* argv[])
@@ -146,6 +226,12 @@ int main(int argc, char* argv[])
         durIn >> durations[key];
     }
 
+    if (argc < 2)
+    {
+        std::cerr << "not enough arguments\n";
+        return -1;
+    }
+
     /// project variables
     const size_t sampleRate = 48000;
     double bpm = 120.0;
@@ -156,10 +242,17 @@ int main(int argc, char* argv[])
     std::string inputFile = "";
     bool useInput = false;
 
+    std::string highestNote;
+    double highestFrequency = 0;
+    std::string lowestNote;
+    double lowestFrequency = DBL_MAX;
+
+    std::vector<std::pair<std::string, double>> filtered;
+    std::vector<std::string> printLines;
+
     /// argument parser
     for (int i = 1; i + 1 < argc; i+= 2)
     {
-        std::cout << i << ": " << argv[i] << ", " << i + 1 << ": " << argv[i + 1] << "\n";
         try
         {
             std::string key = argv[i];
@@ -222,6 +315,37 @@ int main(int argc, char* argv[])
     {
         if ((userString[i] == ' ' || userString[i] == '\n') && durationString != "" && passedNote)
         {
+            std::string individualNote = "";
+            for (size_t j = 0; j < note.size(); j++)
+            {
+                if (note[j] != '+')
+                {
+                    individualNote.push_back(note[j]);
+                    continue;
+                }
+                if (frequencies[individualNote] > highestFrequency)
+                {
+                    highestFrequency = frequencies[individualNote];
+                    highestNote = individualNote;
+                }
+                if (frequencies[individualNote] < lowestFrequency && frequencies[individualNote] != 0)
+                {
+                    lowestFrequency = frequencies[individualNote];
+                    lowestNote = individualNote;
+                }
+                individualNote = "";
+            }
+            if (frequencies[individualNote] > highestFrequency)
+            {
+                highestFrequency = frequencies[individualNote];
+                highestNote = individualNote;
+            }
+            if (frequencies[individualNote] < lowestFrequency && frequencies[individualNote] != 0)
+            {
+                lowestFrequency = frequencies[individualNote];
+                lowestNote = individualNote;
+            }
+
             appendToBuffer(recBuffer, note, durations[durationString], adsr, waveType, sampleRate, bpm);
             passedNote = false;
             note = "";
@@ -235,7 +359,39 @@ int main(int argc, char* argv[])
             note.push_back(userString[i]);
     }
     if (durationString != "" && passedNote)
+    {
+        std::string individualNote = "";
+        for (size_t j = 0; j < note.size(); j++)
+        {
+            if (note[j] != '+')
+            {
+                individualNote.push_back(note[j]);
+                continue;
+            }
+            if (frequencies[individualNote] > highestFrequency)
+            {
+                highestFrequency = frequencies[individualNote];
+                highestNote = individualNote;
+            }
+            if (frequencies[individualNote] < lowestFrequency && frequencies[individualNote] != 0)
+            {
+                lowestFrequency = frequencies[individualNote];
+                lowestNote = individualNote;
+            }
+            individualNote = "";
+        }
+        if (frequencies[individualNote] > highestFrequency)
+        {
+            highestFrequency = frequencies[individualNote];
+            highestNote = individualNote;
+        }
+        if (frequencies[individualNote] < lowestFrequency && frequencies[individualNote] != 0)
+        {
+            lowestFrequency = frequencies[individualNote];
+            lowestNote = individualNote;
+        }
         appendToBuffer(recBuffer, note, durations[durationString], adsr, waveType, sampleRate, bpm);
+    }
 
     /// create output file
     ma_encoder_config config = ma_encoder_config_init(ma_encoding_format_wav, ma_format_f32, 2, sampleRate);
@@ -262,5 +418,70 @@ int main(int argc, char* argv[])
         std::cerr << "wrote only " << framesWritten << " frames, instead of " << totalFrames << "\n";
         return -1;
     }
+
+    /// filter notes
+    for (std::map<std::string, double>::iterator i = frequencies.begin(); i != frequencies.end(); i++)
+        if (i->second <= highestFrequency && i->second >= lowestFrequency)
+            filtered.push_back(*i);
+
+    std::sort(filtered.begin(), filtered.end(), cmp);
+    std::vector<std::pair<std::string, double>>::iterator last = std::unique(filtered.begin(), filtered.end(), unq);
+    filtered.erase(last, filtered.end());
+    
+    for (size_t i = 0; i < filtered.size(); i++)
+        printLines.push_back("");
+
+    /// note parser (this time for displaying notes
+    note = "";
+    durationString = "";
+    passedNote = false;
+
+    for (size_t i = 0; i < userString.size(); i++)
+    {
+        if ((userString[i] == ' ' || userString[i] == '\n') && durationString != "" && passedNote)
+        {
+            appendToOuputString(printLines, &filtered, note, durations[durationString]);
+            passedNote = false;
+            note = "";
+            durationString = "";
+        }
+        else if (passedNote)
+            durationString.push_back(userString[i]);
+        else if (userString[i] == ':')
+            passedNote = true;
+        else
+            note.push_back(userString[i]);
+    }
+    if (durationString != "" && passedNote)
+        appendToOuputString(printLines, &filtered, note, durations[durationString]);
+    
+    /// show the piano roll
+    std::cout << "\n" << std::fixed << std::setprecision(1) << bpm << std::defaultfloat;
+    if (bpm < 100)
+        std::cout << " ";
+    std::cout << " |";
+    for (size_t i = 0; i < printLines[0].size() / 2; i++)
+    {
+        int mod = i % 4;
+        if (mod == 0)
+            std::cout << (i / 4) % 8 + 1 << " ";
+        else if (mod == 1)
+            std::cout << "e ";
+        else if (mod == 2)
+            std::cout << "& ";
+        else if (mod == 3)
+            std::cout << "a ";
+    }
+    std::cout << "|\n";
+    for (size_t i = filtered.size(); i > 0; i--)
+    {
+        std::cout << filtered[i - 1].first;
+        if (filtered[i - 1].first.size() == 2)
+            std::cout << " ###";
+        else
+            std::cout << "  #";
+        std::cout << "|" << printLines[i - 1] << "|\n";
+    }
+
     return 0;
 }
