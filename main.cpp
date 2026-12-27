@@ -238,6 +238,7 @@ int main(int argc, char* argv[])
         std::cout << "  -w, --wave <type>          Waveform: sine | sawtooth | square | triangle (default: sine)\n";
         std::cout << "  -i, --in, --input <file>   Read notes from a separate file instead of argument\n";
         std::cout << "  -o, --out, --output <file> Output .wav filepath (default: output.wav)\n";
+        std::cout << "  -p, --play <0|1>           Play the audio in a loop\n";
         return 0;
     }
     else if (argc < 2)
@@ -263,6 +264,8 @@ int main(int argc, char* argv[])
 
     std::vector<std::pair<std::string, double>> filtered;
     std::vector<std::string> printLines;
+
+    bool playAudio = false;
 
     /// argument parser
     for (int i = 1; i + 1 < argc; i+= 2)
@@ -292,6 +295,10 @@ int main(int argc, char* argv[])
             {
                 inputFile = value;
                 useInput = true;
+            }
+            else if (key == "-p" || key == "--play")
+            {
+                playAudio = std::stoi(value);
             }
         }
         catch (const std::exception&)
@@ -502,6 +509,45 @@ int main(int argc, char* argv[])
             std::cout << "  #";
         std::cout << "|" << printLines[i - 1] << "|\n";
     }
+    if (!playAudio)
+        return 0;
+    
+    ma_engine engine;
+    if (ma_engine_init(NULL, &engine) != MA_SUCCESS)
+    {
+        std::cerr << "failed to initialize audio engine\n";
+        return -1;
+    }
+
+    ma_uint64 frameCount = recBuffer.size() / 2;
+    ma_audio_buffer_config bufferConfig = ma_audio_buffer_config_init(ma_format_f32, 2, frameCount, recBuffer.data(), NULL);
+
+    ma_audio_buffer audioBuffer;
+    if (ma_audio_buffer_init(&bufferConfig, &audioBuffer) != MA_SUCCESS)
+    {
+        std::cerr << "failed to initialize audio buffer\n";
+        ma_engine_uninit(&engine);
+        return -1;
+    }
+
+    ma_sound sound;
+    if (ma_sound_init_from_data_source(&engine, &audioBuffer, 0, NULL, &sound) != MA_SUCCESS)
+    {
+        std::cerr << "failed to initialize sound\n";
+        ma_audio_buffer_uninit(&audioBuffer);
+        ma_engine_uninit(&engine);
+        return -1;
+    }
+
+    ma_sound_set_looping(&sound, MA_TRUE);
+    ma_sound_start(&sound);
+
+    std::cout << "playing audio, press enter to exit\n";
+    std::cin.get();
+
+    ma_sound_uninit(&sound);
+    ma_audio_buffer_uninit(&audioBuffer);
+    ma_engine_uninit(&engine);
 
     return 0;
 }
