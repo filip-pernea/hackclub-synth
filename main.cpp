@@ -4,6 +4,7 @@
 #include <iostream>
 #include <fstream>
 #include <string>
+#include <cstring>
 #include <cmath>
 #include <algorithm>
 #include <map>
@@ -226,7 +227,20 @@ int main(int argc, char* argv[])
         durIn >> durations[key];
     }
 
-    if (argc < 2)
+    if (argc == 2 && (strcmp(argv[1], "-h") == 0 || strcmp(argv[1], "--help") == 0))
+    {
+        std::cout << "Options:\n";
+        std::cout << "  -b, --bpm <number>         Tempo in BPM (default: 120.0)\n";
+        std::cout << "  -a, --attack  <seconds>    ADSR attack time (default: 0.01, minimum: 0.0001)\n";
+        std::cout << "  -d, --decay <seconds>      ADSR decay time (default: 0.15, minimum 0.0001)\n";
+        std::cout << "  -s, --sustain <value>      ADSR sustain level (default: 0.4)\n";
+        std::cout << "  -r, --release <seconds>    ADSR release time (default: 0.05, minimum 0.0001)\n";
+        std::cout << "  -w, --wave <type>          Waveform: sine | sawtooth | square | triangle (default: sine)\n";
+        std::cout << "  -i, --in, --input <file>   Read notes from a separate file instead of argument\n";
+        std::cout << "  -o, --out, --output <file> Output .wav filepath (default: output.wav)\n";
+        return 0;
+    }
+    else if (argc < 2)
     {
         std::cerr << "not enough arguments\n";
         return -1;
@@ -260,13 +274,13 @@ int main(int argc, char* argv[])
             if (key == "-b" || key == "--bpm")
                 bpm = std::stod(value);
             else if (key == "-a" || key == "--attack")
-                adsr.attack = std::stod(value);
+                adsr.attack = std::max(0.0001, std::stod(value));
             else if (key == "-d" || key == "--decay")
-                adsr.decay = std::stod(value);
+                adsr.decay = std::max(0.0001, std::stod(value));
             else if (key == "-s" || key == "--sustain")
-                adsr.sustain = std::stod(value);
+                adsr.sustain = std::min(std::stod(value), 1.0);
             else if (key == "-r" || key == "--release")
-                adsr.release = std::stod(value);
+                adsr.release = std::max(0.0001, std::stod(value));
             else if (key == "-w" || key == "--wave")
             {
                 if (std::find(waveTypes.begin(), waveTypes.end(), value) != waveTypes.end())
@@ -313,7 +327,7 @@ int main(int argc, char* argv[])
     /// note parser
     for (size_t i = 0; i < userString.size(); i++)
     {
-        if ((userString[i] == ' ' || userString[i] == '\n') && durationString != "" && passedNote)
+        if ((userString[i] == ' ' || userString[i] == '\n' || userString[i] == '\r') && durationString != "" && passedNote)
         {
             std::string individualNote = "";
             for (size_t j = 0; j < note.size(); j++)
@@ -413,7 +427,7 @@ int main(int argc, char* argv[])
 
     ma_encoder_uninit(&encoder);
 
-    if (res != MA_SUCCESS || framesWritten != totalFrames)
+    if ((res != MA_SUCCESS || framesWritten != totalFrames) && totalFrames != 0)
     {
         std::cerr << "wrote only " << framesWritten << " frames, instead of " << totalFrames << "\n";
         return -1;
@@ -438,7 +452,7 @@ int main(int argc, char* argv[])
 
     for (size_t i = 0; i < userString.size(); i++)
     {
-        if ((userString[i] == ' ' || userString[i] == '\n') && durationString != "" && passedNote)
+        if ((userString[i] == ' ' || userString[i] == '\n' || userString[i] == '\r') && durationString != "" && passedNote)
         {
             appendToOuputString(printLines, &filtered, note, durations[durationString]);
             passedNote = false;
@@ -456,6 +470,12 @@ int main(int argc, char* argv[])
         appendToOuputString(printLines, &filtered, note, durations[durationString]);
     
     /// show the piano roll
+    if (printLines.empty() || totalFrames == 0)
+    {
+        std::cout << "song contains only rest notes or is empty\n";
+        return 0;
+    }
+
     std::cout << "\n" << std::fixed << std::setprecision(1) << bpm << std::defaultfloat;
     if (bpm < 100)
         std::cout << " ";
@@ -464,7 +484,7 @@ int main(int argc, char* argv[])
     {
         int mod = i % 4;
         if (mod == 0)
-            std::cout << (i / 4) % 8 + 1 << " ";
+            std::cout << (i / 4) % 4 + 1 << " ";
         else if (mod == 1)
             std::cout << "e ";
         else if (mod == 2)
