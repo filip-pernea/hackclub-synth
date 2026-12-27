@@ -48,7 +48,7 @@ i have used AI (Google Gemini) for debugging when I was stuck
 ## roadmap and next steps
 I am not really sure of what to do next, but here is a roadmap or something
 
-### done (features done and to be shipped in the next release):
+### done (features that were in progress and are now done):
 - **audio output**: play the chords you gave it in a loop (#1)
 
 ### in progress (next couple of updates):
