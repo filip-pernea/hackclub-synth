@@ -48,11 +48,11 @@ i have used AI (Google Gemini) for debugging when I was stuck
 I am not really sure of what to do next, but here is a roadmap or something
 
 ### in progress (next couple of updates):
-- [ ] **audio output**: play the chords you gave it in a loop
-- [ ] **cutoff and resonance**
-- [ ] **effects**: chorus, reverb, echo, delay and maybe even more!
-- [ ] **another wave generator**: another wave generator for more complex synths!
+- [ ] **audio output**: play the chords you gave it in a loop (#1)
+- [ ] **cutoff and resonance** (#2)
+- [ ] **effects**: chorus, reverb, echo, delay and maybe even more! (#3)
+- [ ] **another wave generator**: another wave generator for more complex synths! (#4)
 
 ### future updates (long term plans or ideas that I may or may not make):
-- [ ] **user interface**: I really want to make this but I want to make it using html somehow and I dont know how to (yet)
-- [ ] **actual synth**: turn this into an actual synth project (registering MIDI notes), not only a _sequencer_ if you even want to call it that.
+- **user interface**: I really want to make this but I want to make it using html somehow and I dont know how to (yet)
+- **actual synth**: turn this into an actual synth project (registering MIDI notes), not only a _sequencer_ if you even want to call it that.
