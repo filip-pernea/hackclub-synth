@@ -1,5 +1,5 @@
 # note generator
-generates a wav files and piano view with the notes you give it
+a CLI tool that generates a wav files and piano view with the notes you give it
 
 ![image of the piano view](./markdown-images/piano-view.png)
 ## build
